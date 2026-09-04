@@ -35,8 +35,6 @@ WORKDIR /opt/raccoon
 #
 # The clone URL and the torch line are duplicated from install-linux.sh steps 6
 # and 7. The assertions in the next stage are what stop that from rotting.
-#
-# torchaudio is then removed again, deliberately — see the note below.
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
  && git clone --depth=1 https://github.com/comfyanonymous/ComfyUI.git \
       /opt/raccoon/comfyui/ComfyUI \
@@ -44,24 +42,7 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
  && uv pip install --python /opt/raccoon/comfyui/ComfyUI/.venv/bin/python \
       torch torchvision torchaudio \
       --extra-index-url https://download.pytorch.org/whl/cu128 \
- && uv pip uninstall --python /opt/raccoon/comfyui/ComfyUI/.venv/bin/python \
-      torchaudio \
  && rm -rf /root/.cache
-
-# Why torchaudio is uninstalled above, and why it is torchaudio:
-#
-# install-linux.sh up to and including v1.2.3 pipes its uv call through a grep
-# display filter and then decides success from the PIPELINE's status — which
-# under `pipefail` is grep's. A fully satisfied re-install prints "Audited N
-# packages", matches none of the filter's patterns, and the installer aborts
-# with "PyTorch installation failed" 0.06 s into step 7. Fixed upstream, but
-# this image builds from a release TAG, and the tags we can build still carry
-# the bug.
-#
-# Leaving one small package for step 7 to genuinely install gives the filter a
-# line to match. torchaudio is the smallest of the three, so the multi-GB CUDA
-# libraries and torch itself stay in the layer above and the split is unharmed.
-# Delete this once the version being built contains the installer fix.
 
 # ── Layer 2 of the split: everything else ────────────────────────────────────
 # NOTE the absence of a trailing `|| true` on this chain. An earlier revision
